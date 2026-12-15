@@ -108,7 +108,7 @@ export const ClusterDetailPage = () => {
       <PageHeader
         title={c.name}
         links={[
-          { name: 'Dashboard', href: '/admin' },
+          { name: 'Dashboard', href: '/' },
           { name: 'Clusters', href: '/admin/clusters' },
           { name: c.name },
         ]}

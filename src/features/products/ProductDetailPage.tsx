@@ -164,7 +164,7 @@ export const ProductDetailPage = () => {
       <PageHeader
         title={product.name}
         links={[
-          { name: 'Dashboard', href: '/admin' },
+          { name: 'Dashboard', href: '/' },
           { name: 'Products', href: '/admin/products' },
           { name: product.name },
         ]}

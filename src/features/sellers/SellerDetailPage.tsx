@@ -229,7 +229,7 @@ export const SellerDetailPage = () => {
       <PageHeader
         title={seller.farmName}
         links={[
-          { name: 'Dashboard', href: '/admin' },
+          { name: 'Dashboard', href: '/' },
           { name: 'Sellers', href: '/admin/sellers' },
           { name: seller.farmName },
         ]}

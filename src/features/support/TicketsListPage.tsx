@@ -32,7 +32,7 @@ import {
 import { useUsersList } from '@/features/users/api';
 import { ScopedAdminBanner } from '@/features/scoped-admin/ScopedAdminBanner';
 
-import { useTicketsList } from './api';
+import { resolveTicketAssigneeId, useTicketsList } from './api';
 import { TicketTableRow } from './ticket-table-row';
 import { TicketTableToolbar, type TicketFilters } from './ticket-table-toolbar';
 import { TicketTableFiltersResult } from './ticket-table-filters-result';
@@ -158,10 +158,19 @@ export const TicketsListPage = () => {
   // rather than only the one being viewed.
   const counts = data?.meta.counts;
 
-  const staffName = useMemo(
-    () => new Map((staff?.items ?? []).map((u) => [u.id, u.name])),
-    [staff],
-  );
+  const staffName = useMemo(() => {
+    const map = new Map((staff?.items ?? []).map((u) => [u.id, u.name]));
+    if (user?.id && !map.has(user.id)) map.set(user.id, user.name);
+    return map;
+  }, [staff, user]);
+
+  const assigneeOptions = useMemo(() => {
+    const items = (staff?.items ?? []).map((u) => ({ id: u.id, name: u.name }));
+    if (user?.id && !items.some((a) => a.id === user.id)) {
+      items.unshift({ id: user.id, name: user.name });
+    }
+    return items;
+  }, [staff, user]);
 
   const handleFilters = useCallback(
     (patch: Partial<TicketFilters>) => {
@@ -266,7 +275,7 @@ export const TicketsListPage = () => {
 
         <TicketTableToolbar
           filters={filters}
-          assignees={(staff?.items ?? []).map((u) => ({ id: u.id, name: u.name }))}
+          assignees={assigneeOptions}
           onFilters={handleFilters}
         />
 
@@ -297,16 +306,19 @@ export const TicketsListPage = () => {
                   ? Array.from({ length: Math.min(limit, 5) }).map((_, index) => (
                       <TableSkeleton key={index} sx={{ height: table.dense ? 56 : 76 }} />
                     ))
-                  : rows.map((row) => (
-                      <TicketTableRow
-                        key={row.id}
-                        row={row}
-                        assigneeName={
-                          row.assignedTo ? staffName.get(row.assignedTo) : undefined
-                        }
-                        onViewRow={() => navigate(`/admin/support/${row.id}`)}
-                      />
-                    ))}
+                  : rows.map((row) => {
+                      const effectiveAssigneeId = resolveTicketAssigneeId(row);
+                      return (
+                        <TicketTableRow
+                          key={row.id}
+                          row={row}
+                          assigneeName={
+                            effectiveAssigneeId ? staffName.get(effectiveAssigneeId) : undefined
+                          }
+                          onViewRow={() => navigate(`/admin/support/${row.id}`)}
+                        />
+                      );
+                    })}
 
                 <TableEmptyRows
                   height={table.dense ? 56 : 76}

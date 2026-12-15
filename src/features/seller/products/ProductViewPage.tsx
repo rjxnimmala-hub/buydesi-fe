@@ -151,7 +151,7 @@ export const SellerProductViewPage = () => {
       <PageHeader
         title={product.name}
         links={[
-          { name: 'Dashboard', href: '/seller' },
+          { name: 'Dashboard', href: '/' },
           { name: 'Products', href: '/seller/products' },
           { name: product.name },
         ]}

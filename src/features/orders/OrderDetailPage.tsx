@@ -138,7 +138,7 @@ export const OrderDetailPage = () => {
       <PageHeader
         title={order.orderNumber}
         links={[
-          { name: 'Dashboard', href: '/admin' },
+          { name: 'Dashboard', href: '/' },
           { name: 'Orders', href: '/admin/orders' },
           { name: order.orderNumber },
         ]}

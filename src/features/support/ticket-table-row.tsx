@@ -3,6 +3,7 @@ import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
 import Avatar from '@mui/material/Avatar';
 import Tooltip from '@mui/material/Tooltip';
+import Skeleton from '@mui/material/Skeleton';
 import TableRow from '@mui/material/TableRow';
 import TableCell from '@mui/material/TableCell';
 import IconButton from '@mui/material/IconButton';
@@ -11,7 +12,9 @@ import ListItemText from '@mui/material/ListItemText';
 import { Label } from '@/components/label';
 import { Iconify } from '@/components/iconify';
 
+import { useUser } from '@/features/users/api';
 import { fDate, fTime } from '@/utils/format-time';
+import { resolveTicketAssigneeId, useTicket } from './api';
 import {
   CATEGORY_ICON,
   CATEGORY_LABEL,
@@ -26,7 +29,7 @@ import type { SupportTicket } from './types';
 
 type Props = {
   row: SupportTicket;
-  /** Resolved from the users list; falls back to "Unassigned". */
+  /** Resolved from the users list for `resolveTicketAssigneeId(row)`. */
   assigneeName?: string;
   onViewRow: () => void;
 };
@@ -37,6 +40,27 @@ export function TicketTableRow({ row, assigneeName, onViewRow }: Props) {
   // A ticket past its resolution deadline and still open is the one that needs
   // picking up first, so it is called out rather than left to the date column.
   const overdue = open && new Date(row.sla.resolutionDueAt).getTime() < Date.now();
+
+  const directAssigneeId = resolveTicketAssigneeId(row);
+  // If the list endpoint stripped `messages`/`history` while firstResponseAt
+  // indicates a staff reply already happened, fetch the ticket to get the replier.
+  const needsDetailLookup = !directAssigneeId && Boolean(row.sla.firstResponseAt);
+  const detailQ = useTicket(needsDetailLookup ? row.id : undefined);
+
+  const effectiveAssigneeId =
+    directAssigneeId ?? (detailQ.data ? resolveTicketAssigneeId(detailQ.data.ticket) : null);
+
+  // Only look up via `/users/:id` when the parent's SUPPORT_ADMIN map didn't have them
+  // (e.g. a Super/Cluster admin or a replier discovered from `detailQ`).
+  const preResolvedName =
+    effectiveAssigneeId && effectiveAssigneeId === directAssigneeId ? assigneeName : undefined;
+  const userQ = useUser(effectiveAssigneeId && !preResolvedName ? effectiveAssigneeId : undefined);
+
+  const resolvedName = preResolvedName ?? userQ.data?.name;
+  const isResolvingAssignee =
+    (needsDetailLookup && detailQ.isLoading) ||
+    Boolean(effectiveAssigneeId && !resolvedName && userQ.isLoading);
+  const hasRespondedOrAssigned = Boolean(effectiveAssigneeId || row.sla.firstResponseAt);
 
   return (
     <TableRow hover tabIndex={-1}>
@@ -69,10 +93,17 @@ export function TicketTableRow({ row, assigneeName, onViewRow }: Props) {
       </TableCell>
 
       <TableCell sx={{ whiteSpace: 'nowrap' }}>
-        {assigneeName ?? (
-          <Box component="span" sx={{ color: 'text.disabled' }}>
-            Unassigned
-          </Box>
+        {isResolvingAssignee ? (
+          <Skeleton width={96} />
+        ) : (
+          resolvedName ??
+          (hasRespondedOrAssigned ? (
+            'Assigned'
+          ) : (
+            <Box component="span" sx={{ color: 'text.disabled' }}>
+              Unassigned
+            </Box>
+          ))
         )}
       </TableCell>
 

@@ -21,6 +21,9 @@ const SEGMENT_LABELS: Record<string, string> = {
   new: 'New',
 };
 
+/** Route prefixes that represent the role's root dashboard (`/`), not a standalone page. */
+const DASHBOARD_ROOT_SEGMENTS = new Set(['admin', 'seller', 'promoter']);
+
 /** Ids never make readable crumbs — the page title covers that spot. */
 const isIdSegment = (s: string): boolean =>
   /^[0-9a-f]{24}$/i.test(s) || /^\d+$/.test(s) || /^[0-9a-f-]{36}$/i.test(s);
@@ -73,7 +76,8 @@ export const PageHeader = ({
       if (isIdSegment(segment)) return;
       // The final segment is the page itself — the title stands in for it.
       if (i === segments.length - 1) return;
-      crumbs.push({ name: humanise(segment), href });
+      const crumbHref = i === 0 && DASHBOARD_ROOT_SEGMENTS.has(segment) ? '/' : href;
+      crumbs.push({ name: humanise(segment), href: crumbHref });
     });
     crumbs.push({ name: typeof title === 'string' ? title : 'Details' });
     return crumbs;

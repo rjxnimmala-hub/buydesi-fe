@@ -1,4 +1,4 @@
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 import { MuiAppShell } from '@/components/layout/MuiAppShell';
 import { ActivityLogPage } from '@/features/activity/ActivityLogPage';
 import { CartLimitsPage } from '@/features/cartlimits/CartLimitsPage';
@@ -147,6 +147,7 @@ const router = createBrowserRouter([
         element: <MuiAppShell />,
         children: [
           { path: '/', element: <DashboardPage /> },
+          { path: '/admin', element: <Navigate to="/" replace /> },
           { path: '/forbidden', element: <ForbiddenPage /> },
           // Anybody signed in can edit their own details — no role gate, since
           // the thing being edited is theirs.
@@ -234,6 +235,7 @@ const router = createBrowserRouter([
           {
             element: <ProtectedRoute roles={[UserRole.PROMOTER]} />,
             children: [
+              { path: '/promoter', element: <Navigate to="/" replace /> },
               { path: '/promoter/dashboard', element: <PromoterDashboard /> },
               { path: '/promoter/links', element: <MyLinksPage /> },
               { path: '/promoter/earnings', element: <MyEarningsPage /> },
@@ -248,6 +250,7 @@ const router = createBrowserRouter([
               {
                 element: <SellerGate />,
                 children: [
+                  { path: '/seller', element: <Navigate to="/" replace /> },
                   { path: '/seller/onboarding', element: <SellerOnboardingPage /> },
                   { path: '/seller/products', element: <MyProductsPage /> },
                   { path: '/seller/products/new', element: <SellerProductFormPage /> },

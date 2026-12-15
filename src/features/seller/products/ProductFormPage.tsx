@@ -438,7 +438,7 @@ export const SellerProductFormPage = () => {
             : 'Add a rich listing across a few quick steps. Your draft is saved automatically.'
         }
         links={[
-          { name: 'Dashboard', href: '/seller' },
+          { name: 'Dashboard', href: '/' },
           { name: 'Products', href: '/seller/products' },
           { name: isEdit ? existing?.name ?? 'Edit' : 'New product' },
         ]}

@@ -147,7 +147,7 @@ export const ConversionsListPage = () => {
       <PageHeader
         title="Attributed sales"
         links={[
-          { name: 'Dashboard', href: '/admin' },
+          { name: 'Dashboard', href: '/' },
           { name: 'Affiliates', href: '/admin/affiliates' },
           { name: 'Attributed sales' },
         ]}

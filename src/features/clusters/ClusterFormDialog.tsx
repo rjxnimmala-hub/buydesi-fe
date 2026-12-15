@@ -290,11 +290,16 @@ export const ClusterFormDialog = ({ open, editing, onClose }: Props) => {
                 <MenuItem value="">
                   {state ? 'Select a district…' : 'Select a state first'}
                 </MenuItem>
-                {districtsForState(state).map((d) => (
-                  <MenuItem key={d} value={d}>
-                    {d}
-                  </MenuItem>
-                ))}
+                {(() => {
+                  const base = districtsForState(state);
+                  const choices =
+                    district && state && !base.includes(district) ? [district, ...base] : base;
+                  return choices.map((d) => (
+                    <MenuItem key={d} value={d}>
+                      {d}
+                    </MenuItem>
+                  ));
+                })()}
               </TextField>
             </Box>
 

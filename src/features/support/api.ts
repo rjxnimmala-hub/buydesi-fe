@@ -277,3 +277,34 @@ export const useAppendTicketAttachment = () => {
     onSuccess: (_, v) => invalidate(qc, v.ticketId),
   });
 };
+
+/**
+ * Effective assignee user id for display.
+ *
+ * Prefers explicit `ticket.assignedTo`. If a ticket has not been formally
+ * claimed on paper yet but a staff member has already replied (or acted in
+ * history), falls back to the latest staff responder so the queue does not
+ * misleadingly show "Unassigned".
+ */
+export const resolveTicketAssigneeId = (
+  ticket: Pick<SupportTicket, 'assignedTo' | 'raisedBy' | 'messages' | 'history'>,
+): string | null => {
+  if (ticket.assignedTo) return ticket.assignedTo;
+
+  const msgs = ticket.messages ?? [];
+  for (let i = msgs.length - 1; i >= 0; i -= 1) {
+    if (msgs[i].authorRole === 'STAFF' && msgs[i].authorId) {
+      return msgs[i].authorId;
+    }
+  }
+
+  const events = ticket.history ?? [];
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const by = events[i].byUserId;
+    if (by && by !== ticket.raisedBy) {
+      return by;
+    }
+  }
+
+  return null;
+};
