@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Link as RouterLink, Navigate, useNavigate } from 'react-router-dom';
 import { CheckCircle2, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 
@@ -10,6 +10,7 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Stepper from '@mui/material/Stepper';
 import MenuItem from '@mui/material/MenuItem';
+import Autocomplete from '@mui/material/Autocomplete';
 import StepLabel from '@mui/material/StepLabel';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -23,6 +24,10 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { validateMobile } from '@/lib/validation';
 import { PincodeReachabilityNote } from '@/features/seller/onboarding/PincodeReachability';
+import {
+  useClusterPinCodes,
+  useServiceableLocations,
+} from '@/features/seller/onboarding/locations';
 import { ApiError, UserRole } from '@/types/api';
 
 const LANG_OPTIONS = [
@@ -51,6 +56,8 @@ export const SellerRegisterPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [state_, setState] = useState('');
+  const [district, setDistrict] = useState('');
   const [pincode, setPincode] = useState('');
   const [preferredLanguage, setPreferredLanguage] = useState('en');
   const [referralCode, setReferralCode] = useState('');
@@ -63,6 +70,31 @@ export const SellerRegisterPage = () => {
   // Flow state
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /**
+   * State, district and pincode come from the platform's own clusters rather
+   * than a list of every state in India.
+   *
+   * The cluster a seller belongs to is resolved from this pincode — it decides
+   * their admin, their support queue and the hub that collects their produce.
+   * A free-text box let someone pick Telangana, type a Hyderabad pincode and
+   * be filed under the wrong cluster from their very first screen, which is
+   * the kind of mistake nobody notices until a pickup goes to the wrong town.
+   */
+  const locations = useServiceableLocations();
+  const stateOptions = useMemo(
+    () => (locations.data?.states ?? []).map((s) => s.state),
+    [locations.data],
+  );
+  const districtOptions = useMemo(
+    () => (locations.data?.states ?? []).find((s) => s.state === state_)?.districts ?? [],
+    [locations.data, state_],
+  );
+  const pincodes = useClusterPinCodes(state_ || undefined, district || undefined);
+  const pincodeOptions = useMemo(
+    () => (pincodes.data?.items ?? []).map((p) => p.pincode),
+    [pincodes.data],
+  );
 
   if (isAuthenticated) return <Navigate to="/" replace />;
 
@@ -84,8 +116,12 @@ export const SellerRegisterPage = () => {
       setError(mobileError);
       return;
     }
+    if (!state_ || !district) {
+      setError('Choose your state and district.');
+      return;
+    }
     if (!/^\d{6}$/.test(pincode.trim())) {
-      setError('Pincode must be 6 digits.');
+      setError('Choose your pincode from the list.');
       return;
     }
     // Optional: plenty of sellers have a phone and no email. The mobile above
@@ -240,13 +276,72 @@ export const SellerRegisterPage = () => {
             />
             <TextField
               fullWidth
-              label="Pincode"
-              value={pincode}
-              onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              helperText="Decides which cluster you're routed to."
-              inputProps={{ inputMode: 'numeric', maxLength: 6 }}
+              select
+              label="State"
               required
+              value={state_}
+              onChange={(e) => {
+                setState(e.target.value);
+                // Both belonged to the old state. Carrying either one over is
+                // how a seller ends up filed under a cluster they never chose.
+                setDistrict('');
+                setPincode('');
+              }}
               InputLabelProps={{ shrink: true }}
+              helperText={
+                locations.isLoading ? 'Loading…' : 'Only states we operate in are listed'
+              }
+            >
+              <MenuItem value="">Select…</MenuItem>
+              {stateOptions.map((s) => (
+                <MenuItem key={s} value={s}>
+                  {s}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              fullWidth
+              select
+              label="District"
+              required
+              value={district}
+              onChange={(e) => {
+                setDistrict(e.target.value);
+                setPincode('');
+              }}
+              disabled={!state_}
+              InputLabelProps={{ shrink: true }}
+              helperText={state_ ? undefined : 'Select a state first'}
+            >
+              <MenuItem value="">Select…</MenuItem>
+              {districtOptions.map((d) => (
+                <MenuItem key={d} value={d}>
+                  {d}
+                </MenuItem>
+              ))}
+            </TextField>
+            <Autocomplete
+              options={pincodeOptions}
+              value={pincode || null}
+              onChange={(_e, value) => setPincode(value ?? '')}
+              disabled={!district || pincodes.isLoading}
+              noOptionsText={pincodes.isLoading ? 'Loading…' : 'No pincode here yet'}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  fullWidth
+                  required
+                  label="Pincode"
+                  InputLabelProps={{ shrink: true }}
+                  helperText={
+                    !district
+                      ? 'Select a district first'
+                      : pincodeOptions.length > 0
+                        ? `Decides which cluster you're routed to — ${pincodeOptions.length} in ${district}`
+                        : 'No cluster covers this district yet'
+                  }
+                />
+              )}
             />
             {/* Both carriers, checked here rather than discovered later.
                 Someone who signs up, onboards and lists produce only to find
